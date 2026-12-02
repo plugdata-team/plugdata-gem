@@ -219,6 +219,14 @@ class GEM_EXPORT gemjucewindow : public GemWindow
     GemCanvas* m_activeCanvas = nullptr;
     bool m_windowHidden = false;
 
+    // Connects a native window to its Gem object. The window lives on the message thread and the
+    // Gem object on the Pd thread. owner is only read or cleared with the Pd lock held, so a window
+    // that is waiting to be deleted can never call into a Gem object that has already gone away.
+    struct Link {
+        gemjucewindow* owner = nullptr;
+        std::atomic<bool> resizing { false };
+    };
+
     class Window final : public juce::Component
                        , public juce::Timer
     {
@@ -235,14 +243,25 @@ class GEM_EXPORT gemjucewindow : public GemWindow
         juce::Point<int> m_lastMousePos;
         juce::Array<juce::KeyPress> m_heldKeys;
         bool m_shiftDown = false, m_ctrlDown = false, m_altDown = false, m_cmdDown = false;
-        float m_lastScale = 1.0f;
-        std::atomic<int> m_lastW, m_lastH;;
-        gemjucewindow* m_owner;
+        std::atomic<float> m_lastScale { 1.0f };
+        std::atomic<int> m_lastW, m_lastH;
+        std::shared_ptr<Link> m_link;
+
+        // Message thread only: runs fn with the Pd lock held, if the Gem object still exists
+        template <typename Fn>
+        void withOwner(Fn&& fn)
+        {
+            setThis();
+            sys_lock();
+            if (auto* owner = m_link->owner)
+                fn(*owner);
+            sys_unlock();
+        }
 
     public:
         Window(juce::Rectangle<int> bounds, bool border,
-               t_pdinstance* pdInstance, gemjucewindow* owner)
-            : m_pdInstance(pdInstance), m_owner(owner)
+               t_pdinstance* pdInstance, std::shared_ptr<Link> link)
+            : m_pdInstance(pdInstance), m_link(std::move(link))
         {
             setOpaque(true);
 
@@ -272,9 +291,6 @@ class GEM_EXPORT gemjucewindow : public GemWindow
 #if JUCE_WINDOWS
             bounds = bounds.translated(10, 30);
 #endif
-            // Call async because this will send a bounds message, which locks the audiot thread,
-            // while we're already locking the message thread if we got here
-
             setBounds(bounds);
 
             m_lastW = bounds.getWidth();
@@ -285,10 +301,10 @@ class GEM_EXPORT gemjucewindow : public GemWindow
 
             if (auto* peer = getPeer()) {
                 m_resizeListener.onBegin = [this] {
-                    m_owner->m_resizing = true;
+                    m_link->resizing = true;
                 };
                 m_resizeListener.onEnd = [this] {
-                    m_owner->m_resizing = false;
+                    m_link->resizing = false;
                 };
                 peer->setConstrainer(&m_resizeListener);
             }
@@ -302,7 +318,7 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             m_glContext.detach();
         }
 
-        void makeContextCurrent()
+        bool makeContextCurrent()
         {
             checkThread();
 
@@ -310,8 +326,11 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             // requested before that is dropped. Gem renders on the Pd scheduler thread, so
             // eglSwapBuffers must never block on vblank. eglSwapInterval needs a current
             // context; JUCE skips the call once the interval is already 0.
-            if (m_glContext.makeActive())
-                m_glContext.setSwapInterval(0);
+            if (!m_glContext.makeActive())
+                return false;
+
+            m_glContext.setSwapInterval(0);
+            return true;
         }
 
         void shutdownContext()
@@ -344,18 +363,19 @@ class GEM_EXPORT gemjucewindow : public GemWindow
                 peer->setFullScreen(on);
         }
 
-        void checkScale()
+        // Pd thread: returns true with the new framebuffer size if the rendering scale changed
+        bool checkScale(int& w, int& h)
         {
-            if(m_glContext.isActive()) {
-                auto oldScale = m_lastScale;
-                m_lastScale =  m_glContext.getRenderingScale();
-                if(oldScale != m_lastScale)
-                {
-                  int w = m_lastW * m_lastScale, h = m_lastH * m_lastScale;
-                  m_owner->windowsizeCallback(w, h);
-                  m_owner->framebuffersizeCallback(w, h);
-                }
-            }
+            if (!m_glContext.isActive())
+                return false;
+
+            auto const scale = static_cast<float>(m_glContext.getRenderingScale());
+            if (m_lastScale.exchange(scale) == scale)
+                return false;
+
+            w = m_lastW * scale;
+            h = m_lastH * scale;
+            return true;
         }
 
         void checkThread()
@@ -376,89 +396,59 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             m_lastW = getWidth();
             m_lastH = getHeight();
 
-            m_lastScale = static_cast<float> (m_glContext.getRenderingScale());
-            double s = m_lastScale;
-            int w = getWidth() * s, h = getHeight() * s;
+            if (!juce::MessageManager::getInstance()->isThisTheMessageThread()) {
+                juce::MessageManager::callAsync([safe = juce::Component::SafePointer<Window>(this)] {
+                    if (auto* win = safe.getComponent())
+                        win->resized();
+                });
+                return;
+            }
 
-            if(m_owner->m_callingSync)
-            {
-              setThis();
-              m_owner->windowsizeCallback(w, h);
-              m_owner->framebuffersizeCallback(w, h);
-            }
-            else if(juce::MessageManager::getInstance()->isThisTheMessageThread())
-            {
-              sys_lock();
-              setThis();
-              m_owner->windowsizeCallback(w, h);
-              m_owner->framebuffersizeCallback(w, h);
-              sys_unlock();
-            }
-            else
-            {
-              juce::MessageManager::callAsync([this, w, h]{
-                setThis();
-                m_owner->windowsizeCallback(w, h);
-                m_owner->framebuffersizeCallback(w, h);
-              });
-            }
+            float const scale = static_cast<float>(m_glContext.getRenderingScale());
+            m_lastScale = scale;
+            int const w = getWidth() * scale, h = getHeight() * scale;
+
+            withOwner([w, h](gemjucewindow& owner) {
+                owner.windowsizeCallback(w, h);
+                owner.framebuffersizeCallback(w, h);
+            });
         }
 
         void paint(juce::Graphics&) override {}
 
         void mouseDown(const juce::MouseEvent& e) override
         {
-            setThis();
             int btn = e.mods.isRightButtonDown()  ? 2
                     : e.mods.isMiddleButtonDown() ? 1
                                                   : 0;
-            setThis();
-            sys_lock();
-            m_owner->mousebuttonCallback(btn, 1, 0);
-            sys_unlock();
+            withOwner([btn](gemjucewindow& owner) { owner.mousebuttonCallback(btn, 1, 0); });
         }
 
         void mouseUp(const juce::MouseEvent& e) override
         {
-            setThis();
             int btn = e.mods.isRightButtonDown()  ? 2
                     : e.mods.isMiddleButtonDown() ? 1
                                                   : 0;
-            setThis();
-            sys_lock();
-            m_owner->mousebuttonCallback(btn, 0, 0);
-            sys_unlock();
+            withOwner([btn](gemjucewindow& owner) { owner.mousebuttonCallback(btn, 0, 0); });
         }
 
         void mouseMove(const juce::MouseEvent& e) override
         {
             if(m_lastMousePos == e.position.toInt()) return;
             m_lastMousePos = e.position.toInt();
-            setThis();
-            sys_lock();
-            m_owner->mouseposCallback(static_cast<float>(e.x) * m_lastScale,
-                                      static_cast<float>(e.y) * m_lastScale);
-            sys_unlock();
+            float const scale = m_lastScale;
+            withOwner([x = e.x * scale, y = e.y * scale](gemjucewindow& owner) { owner.mouseposCallback(x, y); });
         }
 
         void mouseDrag(const juce::MouseEvent& e) override
         {
-            if(m_lastMousePos == e.position.toInt()) return;
-            m_lastMousePos = e.position.toInt();
-            setThis();
-            sys_lock();
-            m_owner->mouseposCallback(static_cast<float>(e.x) * m_lastScale,
-                                      static_cast<float>(e.y) * m_lastScale);
-            sys_unlock();
+            mouseMove(e);
         }
 
         void mouseWheelMove(const juce::MouseEvent&,
                             const juce::MouseWheelDetails& wheel) override
         {
-            setThis();
-            sys_lock();
-            m_owner->scrollCallback(wheel.deltaX, wheel.deltaY);
-            sys_unlock();
+            withOwner([&wheel](gemjucewindow& owner) { owner.scrollCallback(wheel.deltaX, wheel.deltaY); });
         }
 
         static void convertKeyCode(int& keynum, std::string& keysym)
@@ -543,10 +533,7 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             int keyNum = key.getKeyCode();
             convertKeyCode(keyNum, keyDescription);
 
-            setThis();
-            sys_lock();
-            m_owner->keyCallback(keyNum, 1, keyDescription);
-            sys_unlock();
+            withOwner([&](gemjucewindow& owner) { owner.keyCallback(keyNum, 1, keyDescription); });
             m_heldKeys.add(key);
             return true;
         }
@@ -558,10 +545,7 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             auto checkModifier = [&](bool& currentState, bool newState, int glfwCode, std::string name) {
                 if (newState != currentState) {
                     currentState = newState;
-                    setThis();
-                    sys_lock();
-                    m_owner->keyCallback(glfwCode, currentState, name);
-                    sys_unlock();
+                    withOwner([&](gemjucewindow& owner) { owner.keyCallback(glfwCode, currentState, name); });
                 }
             };
 
@@ -578,10 +562,7 @@ class GEM_EXPORT gemjucewindow : public GemWindow
                     auto keyNum = key.getKeyCode();
                     convertKeyCode(keyNum, keyDescription);
 
-                    setThis();
-                    sys_lock();
-                    m_owner->keyCallback(key.getKeyCode(), 0, key.getTextDescription().toStdString());
-                    sys_unlock();
+                    withOwner([&](gemjucewindow& owner) { owner.keyCallback(keyNum, 0, keyDescription); });
                     m_heldKeys.remove(i);
                 }
             }
@@ -656,9 +637,32 @@ class GEM_EXPORT gemjucewindow : public GemWindow
 
     // ── Desktop window state ─────────────────────────────────────────────
 
+    // Only touched on the Pd thread, or on the message thread with the Pd lock held
     Window* m_window = nullptr;
-    std::atomic<bool> m_resizing = false;
-    bool m_callingSync = false;
+    std::shared_ptr<Link> m_link; // set from create() until destroy(), also while the window is still being created
+    bool m_contextReady = false;  // createGemWindow() has run for the current window
+
+    // Pd thread, with the new window's context current. This is what other Gem backends do right
+    // after creating their window; here it happens on the first render after the window exists.
+    bool initialiseGemContext()
+    {
+        if (!createGemWindow()) {
+            destroyMess();
+            return false;
+        }
+        m_contextReady = true;
+
+        titleMess(m_title);
+        cursorMess(m_cursor);
+
+        auto const renderingBounds = m_window->glContext().getRenderingTargetBounds();
+        int const fw = renderingBounds.isEmpty() ? m_window->getWidth() : renderingBounds.getWidth();
+        int const fh = renderingBounds.isEmpty() ? m_window->getHeight() : renderingBounds.getHeight();
+        dimension(fw, fh);
+        framebuffersize(fw, fh);
+        return true;
+    }
+
 public:
 
     gemjucewindow(void)
@@ -675,9 +679,7 @@ public:
 
     bool makeCurrent(void) override
     {
-        if (!m_window) return false;
-        m_window->makeContextCurrent();
-        return true;
+        return m_window && m_window->makeContextCurrent();
     }
 
     void swapBuffers(void) override
@@ -693,9 +695,26 @@ public:
 
     void render(void) override
     {
-      if(!m_window || m_resizing) return; // don't render while we resize, since the resize events come in from the message thread
-      makeCurrent();
-      m_window->checkScale();
+      // Gem's context belongs to the Pd thread; never make it current on the message thread
+      if (juce::MessageManager::getInstance()->isThisTheMessageThread())
+          return;
+
+      // don't render while we resize, since the resize events come in from the message thread
+      if (!m_window || m_link->resizing)
+          return;
+
+      // The native context only exists once the window is on screen, so this can fail for the first few frames
+      if (!makeCurrent())
+          return;
+
+      if (!m_contextReady && !initialiseGemContext())
+          return;
+
+      int scaledW = 0, scaledH = 0;
+      if (m_window->checkScale(scaledW, scaledH)) {
+          windowsizeCallback(scaledW, scaledH);
+          framebuffersizeCallback(scaledW, scaledH);
+      }
 
       checkEmbedState();
 
@@ -714,10 +733,14 @@ public:
           }
       }
 
-      if (!juce::MessageManager::getInstance()->isThisTheMessageThread())
-      {
-          GemWindow::render();
-      }
+      GemWindow::render();
+
+      // In single buffer mode Gem draws to the front buffer and never swaps. JUCE contexts are
+      // always double buffered (on Wayland there is no front buffer at all), so without a swap
+      // nothing would ever appear on screen. Single buffered windows only render on [bang(, so
+      // presenting each of those frames is equivalent.
+      if (m_buffer == 1)
+          swapBuffers();
 
       if (embedded) {
           m_activeCanvas->endFrame();
@@ -788,48 +811,47 @@ public:
         }
     }
 
-    void callOnMessageThread(std::function<void()> callback)
-    {
-        auto onMessageThread = juce::MessageManager::getInstance()->isThisTheMessageThread();
-        juce::ScopedValueSetter<bool> scopedSetter(m_callingSync, !onMessageThread);
-        juce::MessageManager::callSync([callback](){
-          callback();
-        });
-    }
-
+    // create() and destroy() run on the Pd thread with the Pd lock held, and must never wait for the
+    // message thread: it takes the Pd lock all the time, so waiting for it here deadlocks.
     bool create(void) override
     {
-        if (m_window) { error("window already made!"); return false; }
+        if (m_link) { error("window already made!"); return false; }
 
-        callOnMessageThread([this](){
-          m_window = new Window(
-              juce::Rectangle<int>(
-                  m_xoffset, m_yoffset,
-                  m_width  ? (int)m_width  : 500,
-                  m_height ? (int)m_height : 500),
-              m_border != 0,
-              libpd_this_instance(),
-              this);
+        auto link = std::make_shared<Link>();
+        link->owner = this;
+        m_link = link;
+        m_contextReady = false;
+
+        // The native window is created on the message thread. render() sets up the GL context on
+        // this thread once the window exists.
+        juce::MessageManager::callAsync([link, instance = libpd_this_instance()] {
+            juce::Rectangle<int> bounds;
+            bool border = true;
+
+            libpd_set_instance(instance);
+            sys_lock();
+            auto* owner = link->owner;
+            if (owner) {
+                bounds = { owner->m_xoffset, owner->m_yoffset,
+                           owner->m_width  ? static_cast<int>(owner->m_width)  : 500,
+                           owner->m_height ? static_cast<int>(owner->m_height) : 500 };
+                border = owner->m_border != 0;
+            }
+            sys_unlock();
+
+            if (!owner)
+                return; // destroyed before we got here
+
+            // Not under the Pd lock: creating the peer calls resized(), which takes the lock itself
+            auto window = std::make_unique<Window>(bounds, border, instance, link);
+
+            libpd_set_instance(instance);
+            sys_lock();
+            if (auto* currentOwner = link->owner)
+                currentOwner->m_window = window.release();
+            sys_unlock();
+            // if the Gem object was destroyed meanwhile, the window is deleted here
         });
-
-        if (!m_window) { error("JUCE couldn't create window"); return false; }
-
-        if (!makeCurrent()) {
-            error("couldn't activate JUCE OpenGL context");
-            destroyMess();
-            return false;
-        }
-
-        if (!createGemWindow()) { destroyMess(); return false; }
-
-        titleMess(m_title);
-        cursorMess(m_cursor);
-
-        const auto renderingBounds = m_window->glContext().getRenderingTargetBounds();
-        const int fw = renderingBounds.isEmpty() ? m_window->getWidth()  : renderingBounds.getWidth();
-        const int fh = renderingBounds.isEmpty() ? m_window->getHeight() : renderingBounds.getHeight();
-        dimension(fw, fh);
-        framebuffersize(fw, fh);
 
         return true;
     }
@@ -838,40 +860,44 @@ public:
 
     void destroy(void) override
     {
-        destroyGemWindow();
-        m_window = nullptr;
+        if (!m_link)
+            return;
+
+        // We hold the Pd lock, so the window isn't inside a callback right now, and won't call us anymore
+        std::exchange(m_link, nullptr)->owner = nullptr;
+
+        if (auto* win = std::exchange(m_window, nullptr)) {
+            // Let Gem objects release their GL resources while the context is still current
+            if (win->makeContextCurrent() && m_activeCanvas)
+                m_activeCanvas->destroyFBO();
+            if (m_contextReady)
+                destroyGemWindow();
+
+            // The context is current on this thread, so it has to be shut down here
+            win->shutdownContext();
+
+            juce::MessageManager::callAsync([win] { delete win; });
+        }
+
+        m_activeCanvas = nullptr;
+        m_windowHidden = false;
+        m_contextReady = false;
         info("window", "closed");
     }
 
-    void destroyMess(void) override
-    {
-        if (!m_window) return;
-
-        if (m_activeCanvas) {
-            makeCurrent();
-            m_activeCanvas->destroyFBO();
-            m_activeCanvas = nullptr;
-        }
-
-        m_window->shutdownContext();
-        m_windowHidden = false;
-
-        Window* win = m_window;
-        m_window = nullptr;
-        callOnMessageThread([win] {
-              win->glContext().detach();
-              win->removeFromDesktop();
-              delete win;
-        });
-        destroy();
-    }
+    void destroyMess(void) override { destroy(); }
 
     void cursorMess(bool on) override
     {
         m_cursor = on;
-        if (m_window)
-            m_window->setMouseCursor(on ? juce::MouseCursor::NormalCursor
-                                        : juce::MouseCursor::NoCursor);
+        if (m_window) {
+            juce::MessageManager::callAsync(
+                [on, safeWindow = juce::Component::SafePointer<Window>(m_window)] {
+                    if (safeWindow)
+                        safeWindow->setMouseCursor(on ? juce::MouseCursor::NormalCursor
+                                                      : juce::MouseCursor::NoCursor);
+                });
+        }
     }
 
     void windowsizeCallback(int w, int h)     { dimension(w, h); }

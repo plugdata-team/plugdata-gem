@@ -10,8 +10,8 @@ typedef struct _gemrepeat {
 static void gemrepeat_anything(t_gemrepeat *x, t_symbol *s, int argc,
                             t_atom *argv)
 {
-  if(s != gensym("gem_state")) return;
-  
+  // Repeats any message, like zexy's [repeat]. The message is passed on as-is rather than stored,
+  // so the pointers in a gemlist stay valid.
   int i;
   i=x->fcount;
   if (i<0) {

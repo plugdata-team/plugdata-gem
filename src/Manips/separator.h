@@ -13,6 +13,9 @@
 #include "Base/GemBase.h"
 #include "Gem/State.h"
 
+#include <array>
+#include <vector>
+
 /*-----------------------------------------------------------------
 -------------------------------------------------------------------
 CLASS
@@ -57,7 +60,11 @@ protected:
   // The current state
   GemState        m_state;
 
-  bool m_pushed[4];
+  //////////
+  // Which matrix stacks each render() pushed, so that the matching postrender() pops exactly those.
+  // A [separator] can be re-entered before its postrender() (e.g. by recursive patches that send the
+  // gemlist back upstream), so a single set of flags would make the outer call skip its pops.
+  std::vector<std::array<bool, 4> > m_pushed;
   bool m_active[4];
 };
 
