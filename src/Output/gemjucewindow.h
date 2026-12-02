@@ -247,7 +247,6 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             setOpaque(true);
 
             m_glContext.setExternallyDriven(true);
-            m_glContext.setSwapInterval(0);
             m_glContext.setMultisamplingEnabled(true);
             juce::OpenGLPixelFormat fmt(8, 8, 16, 8);
             fmt.multisamplingLevel = 2;
@@ -306,7 +305,13 @@ class GEM_EXPORT gemjucewindow : public GemWindow
         void makeContextCurrent()
         {
             checkThread();
-            m_glContext.makeActive();
+
+            // JUCE enables vsync when it initialises the native context, and a swap interval
+            // requested before that is dropped. Gem renders on the Pd scheduler thread, so
+            // eglSwapBuffers must never block on vblank. eglSwapInterval needs a current
+            // context; JUCE skips the call once the interval is already 0.
+            if (m_glContext.makeActive())
+                m_glContext.setSwapInterval(0);
         }
 
         void shutdownContext()
