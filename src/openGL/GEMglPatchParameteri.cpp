@@ -39,10 +39,10 @@ GEMglPatchParameteri :: ~GEMglPatchParameteri ()
 // extension check
 bool GEMglPatchParameteri :: isRunnable(void)
 {
-  if(GLEW_VERSION_1_1) { // TODO : put the correct version
+  if(GLEW_VERSION_4_0 || GLEW_ARB_tessellation_shader) {
     return true;
   }
-  error("your system does not support OpenGL-1.1");
+  error("your system does not support tessellation shaders");
   return false;
 }
 
