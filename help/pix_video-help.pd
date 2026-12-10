@@ -74,7 +74,7 @@
 #X obj 432 353 s \$0-propreadId;
 #X obj 552 353 s \$0-propwriteId;
 #X obj 602 254 t f f;
-#X msg 602 232 0;
+#X msg 602 232 1;
 #X obj 602 211 loadbang;
 #X obj 123 258 route bang;
 #X obj 253 258 route bang;

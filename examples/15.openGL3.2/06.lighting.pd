@@ -101,9 +101,9 @@
 #X restore 41 229 pd table;
 #N canvas 1279 243 543 538 modelfiler 0;
 #X obj 81 277 modelfiler;
-#X msg 106 132 position table_pos;
+#X msg 106 132 position table_posX table_posY table_posZ;
 #X msg 118 158 color table_color;
-#X msg 136 212 normal table_normal;
+#X msg 136 212 normal table_normalX table_normalY table_normalZ;
 #X obj 81 25 loadbang;
 #X obj 144 24 bng 18 250 50 0 empty empty empty 0 -9 0 10 #fcfcfc #000000 #000000;
 #X obj 81 303 route vertices;
