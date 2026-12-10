@@ -20,7 +20,7 @@
         openGL  1
  DESCRIPTION
         wrapper for the openGL-function
-        "glTexImage2D( GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, GLvoid *pixels)"
+        "glTexImage2D( GLenum target, GLint level, GLint internalFormat, GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, GLvoid *pixels)"
  */
 
 class GEM_EXTERN GEMglTexImage2D : public GemGLBase
@@ -47,17 +47,17 @@ protected:
   GLint level;          // VAR
   virtual void  levelMess(t_float);     // FUN
 
-  GLint xoffset;                // VAR
-  virtual void  xoffsetMess(t_float);   // FUN
-
-  GLint yoffset;                // VAR
-  virtual void  yoffsetMess(t_float);   // FUN
+  GLint internalFormat;         // VAR
+  virtual void  internalFormatMess(t_float);    // FUN
 
   GLsizei       width;          // VAR
   virtual void  widthMess(t_float);     // FUN
 
   GLsizei       height;         // VAR
   virtual void  heightMess(t_float);    // FUN
+
+  GLint border;         // VAR
+  virtual void  borderMess(t_float);    // FUN
 
 private:
 
@@ -67,9 +67,9 @@ private:
   // static member functions
   static void    targetMessCallback (void*, t_float);
   static void    levelMessCallback (void*, t_float);
-  static void    xoffsetMessCallback (void*, t_float);
-  static void    yoffsetMessCallback (void*, t_float);
+  static void    internalFormatMessCallback (void*, t_float);
   static void    widthMessCallback (void*, t_float);
   static void    heightMessCallback (void*, t_float);
+  static void    borderMessCallback (void*, t_float);
 };
 #endif // for header file
