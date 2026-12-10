@@ -25,7 +25,7 @@ GEMglIndexfv :: GEMglIndexfv    (t_floatarg arg0)
 {
   cMess(arg0);
   m_inlet = inlet_new(this->x_obj, &this->x_obj->ob_pd, gensym("float"),
-                      gensym("v"));
+                      gensym("c"));
 }
 /////////////////////////////////////////////////////////
 // Destructor

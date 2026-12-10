@@ -24,7 +24,7 @@ CPPEXTERN_NEW_WITH_ONE_ARG ( GEMglMultTransposeMatrixd, t_floatarg,
 GEMglMultTransposeMatrixd :: GEMglMultTransposeMatrixd  (t_floatarg arg0)
 {
   m_inlet = inlet_new(this->x_obj, &this->x_obj->ob_pd, gensym("float"),
-                      gensym("matrix"));
+                      gensym("list"));
 }
 /////////////////////////////////////////////////////////
 // Destructor
@@ -66,7 +66,7 @@ void GEMglMultTransposeMatrixd :: matrixMess (int argc,
   }
   int i;
   for (i=0; i<16; i++) {
-    m_matrix[i]=static_cast<GLfloat>(atom_getfloat(argv+i));
+    m_matrix[i]=static_cast<GLdouble>(atom_getfloat(argv+i));
   }
   setModified();
 }
