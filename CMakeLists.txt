@@ -481,6 +481,7 @@ file(GLOB GEM_SOURCES
   ${GEM_SOURCE_PATH}/openGL/GEMglNormal3sv.cpp
   ${GEM_SOURCE_PATH}/openGL/GEMglOrtho.cpp
   ${GEM_SOURCE_PATH}/openGL/GEMglPassThrough.cpp
+  ${GEM_SOURCE_PATH}/openGL/GEMglPatchParameteri.cpp
   ${GEM_SOURCE_PATH}/openGL/GEMglPixelStoref.cpp
   ${GEM_SOURCE_PATH}/openGL/GEMglPixelStorei.cpp
   ${GEM_SOURCE_PATH}/openGL/GEMglPixelTransferf.cpp
@@ -1137,6 +1138,7 @@ file(GLOB GEM_HEADERS
   ${GEM_SOURCE_PATH}/openGL/GEMglNormal3sv.h
   ${GEM_SOURCE_PATH}/openGL/GEMglOrtho.h
   ${GEM_SOURCE_PATH}/openGL/GEMglPassThrough.h
+  ${GEM_SOURCE_PATH}/openGL/GEMglPatchParameteri.h
   ${GEM_SOURCE_PATH}/openGL/GEMglPixelStoref.h
   ${GEM_SOURCE_PATH}/openGL/GEMglPixelStorei.h
   ${GEM_SOURCE_PATH}/openGL/GEMglPixelTransferf.h
