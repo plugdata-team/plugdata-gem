@@ -13,6 +13,9 @@
 #include "Base/GemBase.h"
 #include "Gem/State.h"
 
+#include <array>
+#include <vector>
+
 /*-----------------------------------------------------------------
 -------------------------------------------------------------------
 CLASS
@@ -57,7 +60,9 @@ protected:
   // The current state
   GemState        m_state;
 
-  bool m_pushed[4];
+  //////////
+  // one entry per pending render(), as [separator] can be re-entered before its postrender()
+  std::vector<std::array<bool, 4> > m_pushed;
   bool m_active[4];
 };
 

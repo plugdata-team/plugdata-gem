@@ -26,10 +26,6 @@ CPPEXTERN_NEW_WITH_GIMME(separator);
 separator :: separator(int argc, t_atom*argv)
 {
   using namespace gem;
-  m_pushed[GLStack::MODELVIEW ]=false;
-  m_pushed[GLStack::COLOR     ]=false;
-  m_pushed[GLStack::TEXTURE   ]=false;
-  m_pushed[GLStack::PROJECTION]=false;
 
   if(argc) {
     m_active[GLStack::MODELVIEW ]=false;
@@ -102,13 +98,15 @@ void separator :: render(GemState *state)
   GLStack*stacks=NULL;
   state->get(GemState::_GL_STACKS, stacks);
   // push the current matrix stacks
+  std::array<bool, 4> pushed = { false, false, false, false };
   if(stacks) {
-#define PUSHGLSTACK(type)     if(m_active[type])m_pushed[type]=stacks->push(type)
+#define PUSHGLSTACK(type)     if(m_active[type])pushed[type]=stacks->push(type)
     PUSHGLSTACK(GLStack::TEXTURE);
     PUSHGLSTACK(GLStack::COLOR);
     PUSHGLSTACK(GLStack::PROJECTION);
     PUSHGLSTACK(GLStack::MODELVIEW);
   }
+  m_pushed.push_back(pushed);
 
 #ifdef __GNUC__
 # warning use GemState copy rather than manually copying each state!
@@ -166,9 +164,14 @@ void separator :: postrender(GemState *state)
   using namespace gem;
   GLStack*stacks=NULL;
   state->get(GemState::_GL_STACKS, stacks);
-  // pop the current matrix stacks
+  // pop whatever the matching render() pushed
+  std::array<bool, 4> pushed = { false, false, false, false };
+  if(!m_pushed.empty()) {
+    pushed = m_pushed.back();
+    m_pushed.pop_back();
+  }
   if(stacks) {
-#define POPGLSTACK(type)     if(m_pushed[type]){stacks->pop(type);}m_pushed[type]=false
+#define POPGLSTACK(type)     if(pushed[type]){stacks->pop(type);}
     POPGLSTACK(GLStack::TEXTURE);
     POPGLSTACK(GLStack::COLOR);
     POPGLSTACK(GLStack::PROJECTION);
