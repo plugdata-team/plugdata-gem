@@ -1,0 +1,10 @@
+prefix=@prefix@
+exec_prefix=@exec_prefix@
+libdir=@libdir@
+includedir=@includedir@
+
+Name: frei0r
+Description: minimalistic plugin API for video effects
+Version: @PROJECT_VERSION@
+Libs:
+Cflags: -I${includedir}

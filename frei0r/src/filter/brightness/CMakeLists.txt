@@ -1,0 +1,5 @@
+frei0r_add_plugin(
+  NAME brightness KIND FILTER SOURCES brightness.c
+  BUNDLE_ID brightness UPDATE TRUE UPDATE2 FALSE BUNDLE_ELIGIBLE
+  MSVC_DEFINITION ${FREI0R_DEF}
+)

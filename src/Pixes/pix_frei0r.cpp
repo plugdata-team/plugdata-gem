@@ -22,6 +22,10 @@
 #include <stdio.h>
 
 #include <map>
+#include <functional>
+#include <memory>
+
+#include "frei0r/bundle.h"
 
 #ifdef _WIN32
 # include <io.h>
@@ -58,6 +62,18 @@ static size_t f0r_strnlen(const char *str, size_t maxlen) {
 #endif
 
 namespace {
+const f0r_plugin_descriptor_t *bundledPlugin(const std::string &name) {
+  auto *d = f0r_bundle_plugin_by_id(name.c_str());
+  f0r_plugin_info_t info;
+  if (!d)
+    return nullptr;
+  d->get_plugin_info(&info);
+  return (info.plugin_type == F0R_PLUGIN_TYPE_SOURCE ||
+          info.plugin_type == F0R_PLUGIN_TYPE_FILTER)
+             ? d
+             : nullptr;
+}
+
 static std::vector<std::string> s_frei0r_paths;
 void frei0r_paths_initialize(void) {
   std::vector<std::string> paths;
@@ -288,8 +304,6 @@ public:
   typedef void (*t_f0r_update2)(f0r_instance_t instance, double time,
                                 const uint32_t* inframe1, const uint32_t* inframe2,
                                 const uint32_t* inframe3, uint32_t* outframe);
-  typedef int (*t_f0r_deinit)(void);
-
 
   t_f0r_init f0r_init;
   t_f0r_get_plugin_info f0r_get_plugin_info;
@@ -300,7 +314,7 @@ public:
   t_f0r_get_param_value f0r_get_param_value;
   t_f0r_update f0r_update;
   t_f0r_update2 f0r_update2;
-  t_f0r_deinit f0r_deinit;
+  std::function<int(void)> f0r_deinit;
 
 
   void close(void)
@@ -314,6 +328,29 @@ public:
     }
   }
 
+  F0RPlugin(const f0r_plugin_descriptor_t*d) :
+    m_width(0), m_height(0),
+    m_instance(NULL),
+    m_type(0), m_color(0),
+    m_frei0rVersion(0), m_majorVersion(0), m_minorVersion(0)
+  {
+    f0r_init            = d->init;
+    f0r_get_plugin_info = d->get_plugin_info;
+    f0r_get_param_info  = d->get_param_info;
+    f0r_construct       = d->construct;
+    f0r_destruct        = d->destruct;
+    f0r_set_param_value = d->set_param_value;
+    f0r_get_param_value = d->get_param_value;
+    f0r_update          = d->update;
+    f0r_update2         = d->update2;
+    f0r_deinit          = [d]() { d->deinit(); return 0; };
+
+    if(!init()) {
+      deinit();
+      throw(GemException("couldn't instantiate frei0r plugin"));
+    }
+  }
+
   F0RPlugin(const std::string&name) :
     m_width(0), m_height(0),
     m_instance(NULL),
@@ -321,28 +358,30 @@ public:
     m_type(0), m_color(0),
     m_frei0rVersion(0), m_majorVersion(0), m_minorVersion(0),
     m_explanation(""),
-    m_dylib(name)
+    m_dylib(new GemDylib(name))
   {
+    using t_f0r_deinit = int (*)(void);
     f0r_init           =reinterpret_cast<t_f0r_init           >
-                        (m_dylib.proc("f0r_init"));
+                        (m_dylib->proc("f0r_init"));
     f0r_get_plugin_info=reinterpret_cast<t_f0r_get_plugin_info>
-                        (m_dylib.proc("f0r_get_plugin_info"));
+                        (m_dylib->proc("f0r_get_plugin_info"));
     f0r_get_param_info =reinterpret_cast<t_f0r_get_param_info >
-                        (m_dylib.proc("f0r_get_param_info"));
+                        (m_dylib->proc("f0r_get_param_info"));
     f0r_construct      =reinterpret_cast<t_f0r_construct      >
-                        (m_dylib.proc("f0r_construct"));
+                        (m_dylib->proc("f0r_construct"));
     f0r_destruct       =reinterpret_cast<t_f0r_destruct       >
-                        (m_dylib.proc("f0r_destruct"));
+                        (m_dylib->proc("f0r_destruct"));
     f0r_set_param_value=reinterpret_cast<t_f0r_set_param_value>
-                        (m_dylib.proc("f0r_set_param_value"));
+                        (m_dylib->proc("f0r_set_param_value"));
     f0r_get_param_value=reinterpret_cast<t_f0r_get_param_value>
-                        (m_dylib.proc("f0r_get_param_value"));
+                        (m_dylib->proc("f0r_get_param_value"));
     f0r_update         =reinterpret_cast<t_f0r_update         >
-                        (m_dylib.proc("f0r_update"));
+                        (m_dylib->proc("f0r_update"));
     f0r_update2        =reinterpret_cast<t_f0r_update2        >
-                        (m_dylib.proc("f0r_update2"));
-    f0r_deinit         =reinterpret_cast<t_f0r_deinit         >
-                        (m_dylib.proc("f0r_deinit"));
+                        (m_dylib->proc("f0r_update2"));
+    if(auto deinitFn = reinterpret_cast<t_f0r_deinit>(m_dylib->proc("f0r_deinit"))) {
+      f0r_deinit = deinitFn;
+    }
 
     if(!init()) {
       deinit();
@@ -419,10 +458,18 @@ public:
     return true;
   }
 
-  GemDylib m_dylib;
+  std::unique_ptr<GemDylib> m_dylib;
 
   static F0RPlugin *load(const std::string &pluginname,
                          const std::string &extension, const t_canvas *canvas) {
+    if (auto *d = bundledPlugin(pluginname)) {
+      try {
+        return new F0RPlugin(d);
+      } catch (GemException &e) {
+        /* keep trying */
+      }
+    }
+
     std::string filename = pluginname;
     gem::RTE::RTE *rte = gem::RTE::RTE::getRuntimeEnvironment();
     if (rte) {
@@ -728,6 +775,11 @@ bool pix_frei0r :: loader(const t_canvas*canvas,
     return false;
   }
   std::string pluginname = classname.substr(offset_pix_);
+  if(bundledPlugin(pluginname)) {
+    class_addcreator(reinterpret_cast<t_newmethod>(frei0r_loader_new),
+                     gensym(classname.c_str()), A_GIMME, 0);
+    return true;
+  }
   std::string filename = pluginname;
   gem::RTE::RTE*rte=gem::RTE::RTE::getRuntimeEnvironment();
   if(rte) {
