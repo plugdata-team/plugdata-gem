@@ -583,8 +583,14 @@ function(frei0r_finalize_bundle)
   target_compile_definitions(frei0r-bundle-registry PRIVATE FREI0R_BUNDLE_BUILD)
   set_target_properties(frei0r-bundle-registry PROPERTIES C_VISIBILITY_PRESET hidden)
 
+  # Xcode only creates an archive for a target with a real source file
+  if(XCODE)
+    set(registry_objects "${registry_source}")
+  else()
+    set(registry_objects $<TARGET_OBJECTS:frei0r-bundle-registry>)
+  endif()
   add_library(frei0r-bundle STATIC
-    $<TARGET_OBJECTS:frei0r-bundle-registry>
+    ${registry_objects}
     ${bundle_objects} ${bundle_descriptor_objects}
   )
   list(REMOVE_DUPLICATES bundle_link_libraries)
