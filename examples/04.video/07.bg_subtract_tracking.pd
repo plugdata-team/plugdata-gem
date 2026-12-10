@@ -41,7 +41,7 @@
 #X obj 293 27 inlet;
 #X obj 283 63 * 10;
 #X obj 94 320 gemhead 15;
-#X obj 157 509 circle 0.1;
+#X obj 157 509 Gem/circle 0.1;
 #X obj 17 423 separator;
 #X obj 87 423 separator;
 #X obj 17 484 rectangle 0.2 0.01;
