@@ -52,7 +52,7 @@
 #X restore 460 98 pd gemwin;
 #X msg 460 74 create;
 #X text 456 54 Create window and render;
-#X obj 143 135 pix_image ../data/blob2.tif;
+#X obj 143 135 pix_image ../data/blob2.png;
 #X obj 652 5 declare -lib Gem;
 #X connect 0 0 25 0;
 #X connect 1 0 5 0;

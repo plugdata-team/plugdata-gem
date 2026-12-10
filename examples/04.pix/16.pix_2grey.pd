@@ -3,7 +3,7 @@
 #X obj 308 140 gemhead;
 #X obj 308 374 pix_texture;
 #X obj 308 402 square 2;
-#X obj 308 171 pix_image ../data/fractalAlpha.TIF;
+#X obj 308 171 pix_image ../data/fractalAlpha.png;
 #X obj 308 297 pix_2grey;
 #X obj 20 159 cnv 15 220 70 empty empty empty 20 12 0 14 -195568 -66577
 0;

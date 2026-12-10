@@ -47,7 +47,7 @@
 #X text 21 69 Create window and render;
 #X obj 343 210 t a a;
 #X obj 257 125 pix_image ../data/temp2.JPG;
-#X obj 343 190 pix_image ../data/fractalAlpha.TIF;
+#X obj 343 190 pix_image ../data/fractalAlpha.png;
 #X obj 502 5 declare -lib Gem;
 #X connect 0 0 19 0;
 #X connect 1 0 20 0;

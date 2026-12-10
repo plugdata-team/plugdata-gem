@@ -2,13 +2,13 @@
 #X declare -lib Gem;
 #X obj 135 336 pix_texture;
 #X obj 135 393 square 2;
-#X obj 135 171 pix_image ../data/fractalAlpha.TIF;
+#X obj 135 171 pix_image ../data/fractalAlpha.png;
 #X obj 135 308 pix_a_2grey 0.5;
 #X obj 135 215 translateXYZ -2 0 0;
 #X obj 386 140 gemhead;
 #X obj 386 309 pix_texture;
 #X obj 386 402 square 2;
-#X obj 386 171 pix_image ../data/fractalAlpha.TIF;
+#X obj 386 171 pix_image ../data/fractalAlpha.png;
 #X obj 386 348 alpha;
 #X obj 386 209 translateXYZ 2 0 0;
 #X obj 228 13 pix_a_2grey;

@@ -47,7 +47,7 @@
 #X restore 371 228 pd defaults;
 #X msg 371 211 default;
 #X obj 235 531 model ../data/venus.obj;
-#X obj 235 82 pix_image ../data/64shade.tif;
+#X obj 235 82 pix_image ../data/64shade.png;
 #N canvas 0 0 450 300 open 0;
 #X obj 75 103 openpanel;
 #X obj 75 173 outlet;
@@ -73,7 +73,7 @@
 #X connect 3 0 1 0;
 #X connect 4 0 0 0;
 #X restore 361 45 pd open;
-#X msg 361 65 open ../data/64shade.tif;
+#X msg 361 65 open ../data/64shade.png;
 #X obj 434 495 bng 15 250 50 0 empty empty empty 0 -6 0 8 #fcfcfc #000000 #000000;
 #N canvas 0 0 450 300 open 0;
 #X obj 75 103 openpanel;

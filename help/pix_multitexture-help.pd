@@ -42,7 +42,7 @@
 #X msg 64 171 open img3.jpg;
 #X obj 47 54 inlet;
 #X obj 47 233 outlet;
-#X obj 47 199 pix_image examples/data/blob1.tif;
+#X obj 47 199 pix_image examples/data/blob1.png;
 #X connect 0 0 2 0;
 #X connect 1 0 0 0;
 #X connect 2 0 3 0;

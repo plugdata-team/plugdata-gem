@@ -267,17 +267,17 @@ nobase_dist_gemexamples_DATA = \
 	data/cam2.jpg \
 	data/cam3.jpg \
 	data/cam4.jpg \
-	data/64shade.tif \
+	data/64shade.png \
 	data/alea.mpg \
 	data/anim-1.mov \
 	data/bitmap_font_6x8.bmp \
-	data/blob0.tif \
-	data/blob1.tif \
-	data/blob2.tif \
+	data/blob0.png \
+	data/blob1.png \
+	data/blob2.png \
 	data/COPYING.txt \
 	data/dancer.JPG \
 	data/ducks.png \
-	data/fractalAlpha.TIF \
+	data/fractalAlpha.png \
 	data/fractal.JPG \
 	data/homer.avi \
 	data/random.fp \
