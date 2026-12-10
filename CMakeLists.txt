@@ -1318,14 +1318,27 @@ set(ASSIMP_OPT_BUILD_PACKAGES OFF)
 add_subdirectory(${GEM_SOURCE_PATH}/plugins/ASSIMP3/assimp)
 
 set(MESSAGE_QUIET OFF)
+
+set(FREI0R_BUILD_BUNDLE ON CACHE BOOL "" FORCE)
+set(FREI0R_BUNDLE_PROFILE all CACHE STRING "" FORCE)
+set(WITHOUT_OPENCV ON CACHE BOOL "" FORCE)
+set(WITHOUT_CAIRO ON CACHE BOOL "" FORCE)
+set(WITHOUT_GAVL ON CACHE BOOL "" FORCE)
+set(WITHOUT_OPENGL ON CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(frei0r EXCLUDE_FROM_ALL)
+
 add_library(Gem STATIC ${GEM_SOURCES} ${GEM_HEADERS})
 target_compile_definitions(Gem PRIVATE PLUGDATA=1 HAVE_FTGL=1 HAVE_FTGL_FTGL_H=1 HAVE_S_STUFF_H=1)
 target_include_directories(Gem PUBLIC ${GEM_SOURCE_PATH} "../pure-data/src" )
+target_link_libraries(Gem PUBLIC frei0r-bundle)
 if(UNIX)
 target_compile_options(Gem PRIVATE -fvisibility=default)
 endif()
 
 add_library(Gem-multi STATIC ${GEM_SOURCES} ${GEM_HEADERS})
+target_link_libraries(Gem-multi PUBLIC frei0r-bundle)
 target_compile_definitions(Gem-multi PRIVATE PLUGDATA=1 HAVE_FTGL=1 HAVE_FTGL_FTGL_H=1 HAVE_S_STUFF_H=1 PDTHREADS=1 PDINSTANCE=1)
 
 if(UNIX)

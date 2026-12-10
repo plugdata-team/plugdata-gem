@@ -1,0 +1,5 @@
+frei0r_add_plugin(
+  NAME premultiply KIND FILTER SOURCES premultiply.cpp
+  BUNDLE_ID premultiply UPDATE TRUE UPDATE2 TRUE BUNDLE_ELIGIBLE
+  MSVC_DEFINITION ${FREI0R_DEF}
+)

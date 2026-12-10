@@ -26,13 +26,13 @@
 #X obj 463 241 hsl 100 15 0 1 0 0 empty empty xSize -2 -6 0 10 #fcfcfc #000000 #000000 0 1;
 #X floatatom 567 270 5 0 0 0 - - - 0;
 #X obj 463 270 hsl 100 15 0 1 0 0 empty empty ySize -2 -6 0 10 #fcfcfc #000000 #000000 0 1;
-#X text 442 411 This example relies on;
+#X text 442 411 The official frei0r plugins;
 #X obj 451 140 pix_rgba;
 #X text 513 136 Frei0r plugins;
 #X text 515 150 need RGBA images!;
-#X text 442 426 finding the "pixeliz0r" plugin;
-#X text 445 457 plugin set) in Pd's search path;
-#X text 443 441 (which is part of the official frei0r;
+#X text 442 426 are built into plugdata;
+#X text 445 457 siblings work out of the box;
+#X text 443 441 so [pix_pixeliz0r] and its;
 #X text 12 112 If you specify the plugin when creating the object (e.g [pix_frei0r bw0r] or [pix_bw0r] \, the plugin is fixed and you cannot change it (apart from deleting the object and creating a new one), f 70;
 #X text 13 163 However \, if you only create an object [pix_frei0r] (without specifying the plugin \, you will get a dynamic version \, where you can load in a plugin using the "load" message., f 69;
 #X text 12 202 Most plugins have a number of parameters which you can use to change the behaviour of the effect while it runs. For each parameter exposed \, the [pix_frei0r] object will get one additional inlet \, which can be used to modify the given parameter. Alternatively (e.g. when using dynamic plugin instances) you can also use the parametername or "#<num>" (starting from 1)., f 70;
