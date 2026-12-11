@@ -525,6 +525,18 @@ class GEM_EXPORT gemjucewindow : public GemWindow
                 keynum = 56, keysym = "8";
             else if (keynum == juce::KeyPress::numberPad9)
                 keynum = 57, keysym = "9";
+            else if (keynum == 340) // GLFW modifier codes sent by [gemcanvas]
+                keysym = "Shift_L";
+            else if (keynum == 341)
+                keysym = "Control_L";
+            else if (keynum == 342)
+                keysym = "Alt_L";
+            else if (keynum == 343)
+                keysym = "Super_L";
+            else if (keysym[0] == '#' && keynum < 0xE000) // JUCE describes non-ASCII keys as "#e9"
+                keysym = juce::String::charToString((juce::juce_wchar)keynum).toLowerCase().toStdString();
+            else if (keysym.size() == 1) // GLFW names letter keys in lowercase
+                keysym = juce::String(keysym).toLowerCase().toStdString();
         }
 
         bool keyPressed(const juce::KeyPress& key) override
@@ -550,10 +562,10 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             };
 
             auto hasFocus = hasKeyboardFocus(true);
-            checkModifier(m_shiftDown, hasFocus && mods.isShiftDown(), 340, "Shift");
-            checkModifier(m_ctrlDown,  hasFocus && mods.isCtrlDown(),  341, "Control");
-            checkModifier(m_altDown,   hasFocus && mods.isAltDown(),   342, "Alt");
-            checkModifier(m_cmdDown,   hasFocus && mods.isCommandDown(), 343, "Super");
+            checkModifier(m_shiftDown, hasFocus && mods.isShiftDown(), 340, "Shift_L");
+            checkModifier(m_ctrlDown,  hasFocus && mods.isCtrlDown(),  341, "Control_L");
+            checkModifier(m_altDown,   hasFocus && mods.isAltDown(),   342, "Alt_L");
+            checkModifier(m_cmdDown,   hasFocus && mods.isCommandDown(), 343, "Super_L");
 
             for (int i = m_heldKeys.size() - 1; i >= 0; --i) {
                 auto key = m_heldKeys[i];
