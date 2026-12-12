@@ -85,9 +85,15 @@ int gem::utils::gl::getGLdefine(const t_symbol* s)
 }
 
 static const std::unordered_map<std::string, int>& getGLmap() {
-  static const std::unordered_map<std::string, int> glmap = {
+  // A plain array: an initializer list of std::strings takes GCC gigabytes to compile
+  static const struct { const char* name; unsigned long long value; } table[] = {
 #include "GLUtil_define_generated.h"
   };
+  static const auto glmap = [] {
+    std::unordered_map<std::string, int> m;
+    for (auto const& e : table) m.emplace(e.name, (int)e.value);
+    return m;
+  }();
   return glmap;
 }
 
