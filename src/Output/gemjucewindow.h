@@ -50,8 +50,7 @@ struct GemCanvas
     std::function<void(juce::MouseEvent const&, bool)> mouseCallback;
     std::function<void(juce::MouseEvent const&)> motionCallback;
     std::function<void(juce::MouseEvent const&, juce::MouseWheelDetails const& details)> scrollCallback;
-    std::function<void(juce::KeyPress const& k)> keyCallback;
-    std::function<void(juce::KeyPress const& k)> keyUpCallback;
+    std::function<void(juce::KeyPress const& k, int state)> keyCallback; // state like GLFW: 0 up, 1 down, 2 repeat
 
     void activate()
     {
@@ -545,8 +544,8 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             int keyNum = key.getKeyCode();
             convertKeyCode(keyNum, keyDescription);
 
-            withOwner([&](gemjucewindow& owner) { owner.keyCallback(keyNum, 1, keyDescription); });
-            m_heldKeys.add(key);
+            auto const state = m_heldKeys.addIfNotAlreadyThere(key) ? 1 : 2;
+            withOwner([&](gemjucewindow& owner) { owner.keyCallback(keyNum, state, keyDescription); });
             return true;
         }
 
@@ -607,17 +606,11 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             canvas->scrollCallback = [this](juce::MouseEvent const& e, juce::MouseWheelDetails const& wheel) {
                 scrollCallback(wheel.deltaX, wheel.deltaY);
             };
-            canvas->keyCallback = [this](juce::KeyPress const& key) {
+            canvas->keyCallback = [this](juce::KeyPress const& key, int state) {
                 std::string keyDescription = key.getTextDescription().fromLastOccurrenceOf(" ", false, false).toStdString();
                 int keyNum = key.getKeyCode();
                 Window::convertKeyCode(keyNum, keyDescription);
-                keyCallback(keyNum, 1, keyDescription);
-            };
-            canvas->keyUpCallback = [this](juce::KeyPress const& key) {
-                std::string keyDescription = key.getTextDescription().fromLastOccurrenceOf(" ", false, false).toStdString();
-                int keyNum = key.getKeyCode();
-                Window::convertKeyCode(keyNum, keyDescription);
-                keyCallback(keyNum, 0, keyDescription);
+                keyCallback(keyNum, state, keyDescription);
             };
 
             if (m_window && !m_windowHidden) {
