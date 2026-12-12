@@ -73,7 +73,7 @@ void pix_blur :: processRGBAImage(imageStruct &image)
     m_blurW = image.xsize;
     m_blurBpp = image.csize;
     m_blurSize = m_blurH * m_blurW * m_blurBpp;
-    delete saved;
+    delete[] saved;
     saved = new unsigned int [m_blurSize];
   }
 
@@ -114,7 +114,7 @@ void pix_blur :: processGrayImage(imageStruct &image)
     m_blurW = image.xsize;
     m_blurBpp = image.csize;
     m_blurSize = m_blurH * m_blurW * m_blurBpp;
-    delete saved;
+    delete[] saved;
     saved = new unsigned int [m_blurSize];
   }
 
@@ -180,7 +180,7 @@ void pix_blur :: processYUVImage(imageStruct &image)
     m_blurW = image.xsize;
     m_blurBpp = image.csize;
     m_blurSize = m_blurH * m_blurW * m_blurBpp;
-    delete saved;
+    delete[] saved;
     saved = new unsigned int [m_blurSize];
   }
 

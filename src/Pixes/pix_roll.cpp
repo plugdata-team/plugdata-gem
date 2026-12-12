@@ -45,7 +45,7 @@ pix_roll :: pix_roll() :
 pix_roll :: ~pix_roll()
 {
   if(saved) {
-    delete saved;
+    delete[] saved;
   }
 }
 
@@ -62,7 +62,7 @@ void pix_roll :: processRGBAImage(imageStruct &image)
     m_blurBpp  = image.csize;
     m_blurSize = m_blurH * m_blurW * m_blurBpp;
     if(saved) {
-      delete saved;
+      delete[] saved;
     }
     saved = new unsigned char [m_blurSize];
   }
@@ -123,7 +123,7 @@ void pix_roll :: processImage(imageStruct &image)
     m_blurBpp  = image.csize;
     m_blurSize = m_blurH * m_blurW * m_blurBpp;
     if(saved) {
-      delete saved;
+      delete[] saved;
     }
     saved = new unsigned char [m_blurSize];
   }
@@ -185,7 +185,7 @@ void pix_roll :: processYUVImage(imageStruct &image)
     m_blurBpp = image.csize;
     m_blurSize = m_blurH * m_blurW * m_blurBpp;
     if(saved) {
-      delete saved;
+      delete[] saved;
     }
     saved = new unsigned char [m_blurSize];
   }

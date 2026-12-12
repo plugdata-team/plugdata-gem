@@ -53,7 +53,7 @@ public:
     }
     ~multiImageCache()
     {
-      delete imageName;
+      free(imageName);
       for(int i=0; i < numImages; i++) {
         delete images[i];
       }
