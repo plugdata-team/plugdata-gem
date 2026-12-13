@@ -219,10 +219,11 @@ class GEM_EXPORT gemjucewindow : public GemWindow
     bool m_windowHidden = false;
 
     // Connects a native window to its Gem object. The window lives on the message thread and the
-    // Gem object on the Pd thread. owner is only read or cleared with the Pd lock held, so a window
-    // that is waiting to be deleted can never call into a Gem object that has already gone away.
+    // Gem object on the Pd thread. owner is only cleared with the Pd lock held, and before the Pd
+    // instance can be freed, so a window that is waiting to be deleted can never call into a Gem
+    // object or a Pd instance that has already gone away.
     struct Link {
-        gemjucewindow* owner = nullptr;
+        std::atomic<gemjucewindow*> owner { nullptr };
         std::atomic<bool> resizing { false };
     };
 
@@ -250,9 +251,11 @@ class GEM_EXPORT gemjucewindow : public GemWindow
         template <typename Fn>
         void withOwner(Fn&& fn)
         {
+            if (!m_link->owner)
+                return;
             setThis();
             sys_lock();
-            if (auto* owner = m_link->owner)
+            if (auto* owner = m_link->owner.load())
                 fn(*owner);
             sys_unlock();
         }
@@ -833,9 +836,12 @@ public:
             juce::Rectangle<int> bounds;
             bool border = true;
 
+            if (!link->owner)
+                return; // destroyed before we got here
+
             libpd_set_instance(instance);
             sys_lock();
-            auto* owner = link->owner;
+            auto* owner = link->owner.load();
             if (owner) {
                 bounds = { owner->m_xoffset, owner->m_yoffset,
                            owner->m_width  ? static_cast<int>(owner->m_width)  : 500,
@@ -849,10 +855,12 @@ public:
 
             // Not under the Pd lock: creating the peer calls resized(), which takes the lock itself
             auto window = std::make_unique<Window>(bounds, border, instance, link);
+            if (!link->owner)
+                return;
 
             libpd_set_instance(instance);
             sys_lock();
-            if (auto* currentOwner = link->owner)
+            if (auto* currentOwner = link->owner.load())
                 currentOwner->m_window = window.release();
             sys_unlock();
             // if the Gem object was destroyed meanwhile, the window is deleted here
