@@ -858,12 +858,20 @@ public:
             if (!link->owner)
                 return;
 
+            auto* win = window.get();
+            bool fullscreen = false;
             libpd_set_instance(instance);
             sys_lock();
-            if (auto* currentOwner = link->owner.load())
+            if (auto* currentOwner = link->owner.load()) {
                 currentOwner->m_window = window.release();
+                fullscreen = currentOwner->m_fullscreen != 0;
+            }
             sys_unlock();
             // if the Gem object was destroyed meanwhile, the window is deleted here
+
+            // A fullscreen message before the window existed couldn't apply it yet
+            if (fullscreen)
+                win->setFullscreen(true);
         });
 
         return true;
