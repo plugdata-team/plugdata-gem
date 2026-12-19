@@ -547,8 +547,8 @@ class GEM_EXPORT gemjucewindow : public GemWindow
             int keyNum = key.getKeyCode();
             convertKeyCode(keyNum, keyDescription);
 
-            auto const state = m_heldKeys.addIfNotAlreadyThere(key) ? 1 : 2;
-            withOwner([&](gemjucewindow& owner) { owner.keyCallback(keyNum, state, keyDescription); });
+            m_heldKeys.addIfNotAlreadyThere(key);
+            withOwner([&](gemjucewindow& owner) { owner.keyCallback(keyNum, key.isAutoRepeat() ? 2 : 1, keyDescription); });
             return true;
         }
 
